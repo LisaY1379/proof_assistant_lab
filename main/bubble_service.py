@@ -80,6 +80,12 @@ def build_payload(route, data):
     payload = {'model': os.environ.get('BUBBLE_MODEL','gpt-4.1'), 'store':False,
                'stream':data.get('stream') is True,output_key:min(limit,10000),
                'input' if responses else 'messages':source}
+    effort = os.environ.get('BUBBLE_REASONING_EFFORT', '').strip().lower()
+    if effort:
+        if responses:
+            payload['reasoning'] = {'effort': effort}
+        else:
+            payload['reasoning_effort'] = effort
     if responses:
         for key in ('instructions','text'):
             if key in data:

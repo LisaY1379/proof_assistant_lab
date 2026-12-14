@@ -28,6 +28,26 @@ class BubbleServiceTest(unittest.TestCase):
         self.assertEqual(body['max_output_tokens'],10000)
         self.assertNotEqual(body['model'],'other')
 
+    def test_host_controls_reasoning_effort_on_both_routes(self):
+        routes = [('responses', {'input': 'question'}),
+                  ('chat/completions', {'messages': [{'role':'user', 'content':'question'}]})]
+        for route, content in routes:
+            data = dict(content, reasoning={'effort':'max'}, reasoning_effort='max', stream=True)
+            for setting in (None, '  ', ' High '):
+                with self.subTest(route=route, setting=setting), patch.dict(os.environ):
+                    if setting is None:
+                        os.environ.pop('BUBBLE_REASONING_EFFORT', None)
+                    else:
+                        os.environ['BUBBLE_REASONING_EFFORT'] = setting
+                    body = service.build_payload(route, data)
+                    actual = {k: body[k] for k in ('reasoning', 'reasoning_effort') if k in body}
+                    expected = {}
+                    if setting and setting.strip():
+                        expected = ({'reasoning': {'effort':'high'}} if route == 'responses'
+                                    else {'reasoning_effort':'high'})
+                    self.assertEqual(actual, expected)
+                    self.assertTrue(body['stream'])
+
     def test_no_shared_file_or_response_references(self):
         for item in ({'type':'item_reference','id':'example'},
                      {'role':'user','content':[{'type':'input_file','file_id':'example'}]}):
